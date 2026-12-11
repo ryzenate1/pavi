@@ -1,12 +1,12 @@
 ---
-import { env } from 'cloudflare:workers';
+import { supabase } from '../../lib/supabase.mjs';
 import Shell from '../../layouts/Shell.astro';
 import GardenHeader from '../../components/GardenHeader.astro';
 import '../../styles/portfolio.css';
-import { getPortfolio } from '../../lib/portfolio.mjs';
+import { publishedPortfolio } from '../../lib/portfolio.mjs';
 import { getShowcase } from '../../lib/showcase.mjs';
 
-const p = await getPortfolio(env.DB);
+const p = await publishedPortfolio(supabase());
 const id = Astro.params.id || '';
 const index = /^\d{1,2}$/.test(id) ? Number(id) - 1 : -1;
 const project = getShowcase(p)[index];

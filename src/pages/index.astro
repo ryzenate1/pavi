@@ -1,5 +1,5 @@
 ---
-import { env } from 'cloudflare:workers';
+import { supabase } from '../lib/supabase.mjs';
 import Shell from '../layouts/Shell.astro';
 import Welcome from '../components/Welcome.astro';
 import Lock from '../components/Lock.astro';
@@ -8,10 +8,10 @@ import ScrapMark from '../components/ScrapMark.astro';
 import '../styles/portfolio.css';
 import 'lenis/dist/lenis.css';
 import '@fontsource/radley/latin-400.css';
-import { getPortfolio } from '../lib/portfolio.mjs';
+import { publishedPortfolio } from '../lib/portfolio.mjs';
 import { getShowcase } from '../lib/showcase.mjs';
 
-const p = await getPortfolio(env.DB);
+const p = await publishedPortfolio(supabase());
 const showcase = getShowcase(p);
 const mail = p.email ? 'mailto:' + encodeURIComponent(p.email.split('@')[0]) + '@' + p.email.split('@')[1] : '';
 const previewBackground = Astro.url.searchParams.get('background') === 'art';
@@ -21,7 +21,7 @@ const littleJoys = [
   { image: 'tea-for-two', label: 'Time with Riyaz', alt: 'Two cups of tea together by a window' },
 ];
 ---
-<Shell title={p.name + (import.meta.env.DEV ? ' • Portfolio & Sanctuary' : ' • Portfolio')} description={p.introduction}>
+<Shell title={p.name + ' • Portfolio & Sanctuary'} description={p.introduction}>
   <script slot="head" is:inline src="/welcome.js"></script>
   <Welcome name={p.name} />
   <div class="garden-site" id="top">
@@ -35,7 +35,7 @@ const littleJoys = [
             <p class="hero-intro">{p.introduction}</p>
             <div class="garden-actions">
               <a class="garden-button garden-primary" href="#work">Explore my work</a>
-              {import.meta.env.DEV && <a class="garden-button garden-secondary" href="/admin"><Lock /> Enter Sanctuary</a>}
+              <a class="garden-button garden-secondary" href="/admin"><Lock /> Enter Sanctuary</a>
             </div>
             <dl class="hero-facts">
               <div><dt>{p.role}</dt><dd>{p.degree}</dd></div>
@@ -133,12 +133,12 @@ const littleJoys = [
             {mail && <a class="garden-button garden-primary" href={mail}>Email {p.name}</a>}
             {!!p.links.length && <ul class="garden-socials">{p.links.map(link => <li><a href={link.url}>{link.title} ↗</a></li>)}</ul>}
           </div>
-          {import.meta.env.DEV && <aside class="sanctuary-invitation">
+          <aside class="sanctuary-invitation">
             <div class="invitation-icon"><Lock /></div>
             <ScrapMark class="invit-cat" mark="cat-stamp" viewBox="0 0 76 86" />
             <h3>Sanctuary</h3><p>A private place for the moments I want to keep.</p>
-            <a class="garden-button garden-secondary" href="/admin">Owner sign-in</a>
-          </aside>}
+            <a class="garden-button garden-secondary" href="/admin">Sign in</a>
+          </aside>
         </div>
         <footer class="garden-wrap garden-footer">
           <span>{p.name}</span>

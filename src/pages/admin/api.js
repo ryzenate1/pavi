@@ -1,4 +1,4 @@
-import { env, waitUntil } from 'cloudflare:workers';
+import { waitUntil } from 'cloudflare:workers';
 import { isSameOrigin, message, readBytes, UUID } from '../../lib/domain.mjs';
 import { getPortfolio, savePortfolio } from '../../lib/portfolio.mjs';
 import { cleanDeletedMedia, deleteEntry, favoriteEntry, listEntries, saveCollection, upload, uploadThumbnail, writeEntry } from '../../lib/sanctuary.mjs';
@@ -7,14 +7,12 @@ const decoder = new TextDecoder('utf-8', { fatal: true });
 
 export async function GET({ url, locals }) {
   if (!locals.owner) return message('Sign in required.', 403);
-  const { DB, MEDIA } = env;
+  const DB = locals.db;
+  const MEDIA = DB.media;
   const action = url.searchParams.get('action');
   if (action === 'portfolio') return Response.json(await getPortfolio(DB));
   if (action === 'collections') {
-    const { results } = await DB.prepare(`SELECT c.*, count(e.id) AS total,
-      (SELECT id FROM entries WHERE collection_id = c.id AND media_type LIKE 'image/%' ORDER BY happened_on DESC, created_at DESC LIMIT 1) AS cover
-      FROM collections c LEFT JOIN entries e ON c.id = e.collection_id
-      GROUP BY c.id ORDER BY c.created_at DESC, c.id DESC`).all();
+    const results = await DB.rest('album_list?order=created_at.desc,id.desc');
     waitUntil(cleanDeletedMedia(DB, MEDIA).catch(error => console.error('Media deletion pending', error)));
     return Response.json(results);
   }
@@ -23,7 +21,8 @@ export async function GET({ url, locals }) {
 
 export async function POST({ request, url, locals }) {
   if (!locals.owner || !isSameOrigin(request)) return message('Access denied.', 403);
-  const { DB, MEDIA } = env;
+  const DB = locals.db;
+  const MEDIA = DB.media;
   const action = url.searchParams.get('action');
   try {
     if (action === 'thumbnail') return await uploadThumbnail(DB, MEDIA, request, url.searchParams.get('id'));
@@ -60,7 +59,7 @@ export async function POST({ request, url, locals }) {
       case 'collection': return await saveCollection(DB, input);
       case 'delete-collection':
         if (!UUID.test(input.id)) return message('Invalid collection.', 400);
-        await DB.prepare('DELETE FROM collections WHERE id = ?').bind(input.id).run();
+        await DB.remove('collections',input.id);
         return message('Collection deleted.');
       case 'portfolio': {
         const error = await savePortfolio(DB, input);

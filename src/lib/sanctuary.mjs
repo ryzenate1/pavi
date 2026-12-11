@@ -3,34 +3,18 @@ import { clean, detectMedia, MAX_UPLOAD, message, readBytes, UUID, validDate } f
 const PAGE_SIZE = 36;
 
 export async function listEntries(db, query) {
-  const where = [];
-  const values = [];
+  const params = new URLSearchParams({ order:'happened_on.desc,created_at.desc,id.desc', limit:String(PAGE_SIZE+1) });
   const kind = query.get('kind');
   const collection = query.get('collection');
-  const search = clean(query.get('q'), 120);
-  if (['memory', 'diary', 'note'].includes(kind)) {
-    where.push('kind = ?');
-    values.push(kind);
-  }
-  if (collection) {
-    if (!UUID.test(collection)) return { entries: [], more: false };
-    where.push('collection_id = ?');
-    values.push(collection);
-  }
   const media = query.get('media');
-  if (media === 'video') where.push("media_type LIKE 'video/%'");
-  if (media === 'image') where.push("media_type LIKE 'image/%'");
-  if (query.get('favorites') === '1') where.push('favorite = 1');
-  if (search) {
-    where.push('(instr(lower(title), lower(?)) > 0 OR instr(lower(body), lower(?)) > 0 OR instr(happened_on, ?) > 0)');
-    values.push(search, search, search);
-  }
-  const raw = Number(query.get('offset'));
-  const offset = Number.isSafeInteger(raw) && raw > 0 ? raw : 0;
-  const filter = where.length ? 'WHERE ' + where.join(' AND ') : '';
-  const { results } = await db.prepare(
-    'SELECT * FROM entries ' + filter + ' ORDER BY happened_on DESC, created_at DESC, id DESC LIMIT ? OFFSET ?'
-  ).bind(...values, PAGE_SIZE + 1, offset).all();
+  if (['memory','diary','note'].includes(kind)) params.set('kind','eq.'+kind);
+  if (collection && !UUID.test(collection)) return { entries: [], more: false };
+  if (collection) params.set('collection_id','eq.'+collection);
+  if (['image','video'].includes(media)) params.set('media_type','like.'+media+'/*');
+  if (query.get('favorites') === '1') params.set('favorite','eq.true');
+  const offset = Number(query.get('offset'));
+  if (Number.isSafeInteger(offset) && offset>0) params.set('offset',String(offset));
+  const results = await db.rest('rpc/find_entries?' + params, 'POST', { term: clean(query.get('q'),120) });
   return { entries: results.slice(0, PAGE_SIZE), more: results.length > PAGE_SIZE };
 }
 
@@ -45,7 +29,7 @@ function fields(input) {
 
 async function validate(db, { title, date, collection }) {
   if (!title || !validDate(date)) return 'Add a title and a valid date.';
-  if (collection && (!UUID.test(collection) || !(await db.prepare('SELECT id FROM collections WHERE id = ?').bind(collection).first()))) {
+  if (collection && (!UUID.test(collection) || !(await db.one('collections',collection,'id')))) {
     return 'Choose an existing collection.';
   }
 }
@@ -100,8 +84,8 @@ export async function upload(db, media, request, metadata) {
     throw error;
   }
   try {
-    await db.prepare("INSERT INTO entries(id, kind, title, body, happened_on, collection_id, media_type, filename, size) VALUES (?, 'memory', ?, ?, ?, ?, ?, ?, ?)")
-      .bind(id, entry.title, entry.body, entry.date, entry.collection, type, name, size).run();
+    await db.rest('entries','POST',{ id, kind:'memory', title:entry.title, body:entry.body,
+      happened_on:entry.date, collection_id:entry.collection, media_type:type, filename:name, size });
   } catch (error) {
     await media.delete(id);
     throw error;
@@ -111,14 +95,13 @@ export async function upload(db, media, request, metadata) {
 
 export async function uploadThumbnail(db, media, request, id) {
   if (!UUID.test(id)) return message('Invalid memory.', 400);
-  const entry = await db.prepare("SELECT id FROM entries WHERE id = ? AND media_type LIKE 'image/%'").bind(id).first();
-  if (!entry) return message('Photo not found.', 404);
+  const entry = await db.one('entries',id,'media_type');
+  if (!entry?.media_type?.startsWith('image/')) return message('Photo not found.',404);
   const bytes = await readBytes(request, 256 * 1024);
   if (detectMedia(bytes) !== 'image/jpeg') return message('Expected a JPEG thumbnail.', 415);
   const key = id + '/thumbnail';
   await media.put(key, bytes, { httpMetadata: { contentType: 'image/jpeg' } });
-  const status = await db.prepare('UPDATE entries SET thumbnail_size = ? WHERE id = ?').bind(bytes.length, id).run();
-  if (!status.meta.changes) await media.delete(key);
+  if (!await db.update('entries',id,{ thumbnail_size:bytes.length })) await media.delete(key);
   return message('Saved.');
 }
 
@@ -126,37 +109,31 @@ export async function writeEntry(db, input) {
   const entry = fields(input);
   const error = await validate(db, entry);
   if (error) return message(error, 400);
+  const data = { title: entry.title, body: entry.body, happened_on: entry.date, collection_id: entry.collection };
   if (input.id) {
-    const result = await db.prepare('UPDATE entries SET title = ?, body = ?, happened_on = ?, collection_id = ? WHERE id = ?')
-      .bind(entry.title, entry.body, entry.date, entry.collection, input.id).run();
-    return result.meta.changes ? message('Saved.') : message('Entry not found.', 404);
+    if (!UUID.test(input.id)) return message('Invalid entry.', 400);
+    return await db.update('entries',input.id,data) ? message('Saved.') : message('Entry not found.',404);
   }
-  if (!['diary', 'note'].includes(input.kind)) return message('Choose diary or note.', 400);
-  await db.prepare('INSERT INTO entries(id, kind, title, body, happened_on, collection_id) VALUES (?, ?, ?, ?, ?, ?)')
-    .bind(crypto.randomUUID(), input.kind, entry.title, entry.body, entry.date, entry.collection).run();
+  if (!['diary','note'].includes(input.kind)) return message('Choose diary or note.', 400);
+  await db.rest('entries','POST',{...data, id:crypto.randomUUID(), kind:input.kind});
   return message('Saved.', 201);
 }
 
 export async function favoriteEntry(db, input) {
   if (!UUID.test(input.id) || typeof input.favorite !== 'boolean') return message('Invalid favorite.', 400);
-  const result = await db.prepare('UPDATE entries SET favorite = ? WHERE id = ?').bind(Number(input.favorite), input.id).run();
-  return result.meta.changes ? message('Saved.') : message('Entry not found.', 404);
+  return await db.update('entries',input.id,{ favorite:input.favorite }) ? message('Saved.') : message('Entry not found.', 404);
 }
 
 export async function cleanDeletedMedia(db, media) {
-  const { results } = await db.prepare('SELECT id FROM media_deletions LIMIT 25').all();
-  for (const { id } of results) {
-    await media.delete([id, id + '/thumbnail']);
-    await db.prepare('DELETE FROM media_deletions WHERE id = ?').bind(id).run();
-  }
+  const rows = await db.rest('media_deletions?limit=25');
+  if (!rows.length) return;
+  await media.delete(rows.flatMap(({id}) => [id,id+'/thumbnail']));
+  await db.rest('media_deletions?id=in.(' + rows.map(row => row.id).join(',') + ')','DELETE');
 }
 
 export async function deleteEntry(db, media, id) {
-  if (!UUID.test(id)) return message('Invalid entry.', 400);
-  await db.batch([
-    db.prepare("INSERT OR IGNORE INTO media_deletions SELECT id FROM entries WHERE id = ? AND kind = 'memory'").bind(id),
-    db.prepare('DELETE FROM entries WHERE id = ?').bind(id),
-  ]);
+  if (!UUID.test(id)) return message('Invalid entry.',400);
+  await db.remove('entries',id);
   try {
     await cleanDeletedMedia(db, media);
   } catch (error) {
@@ -170,9 +147,9 @@ export async function saveCollection(db, input) {
   const description = clean(input.description, 800);
   if (!name) return message('Give the collection a name.', 400);
   if (input.id) {
-    const result = await db.prepare('UPDATE collections SET name = ?, description = ? WHERE id = ?').bind(name, description, input.id).run();
-    return result.meta.changes ? message('Saved.') : message('Collection not found.', 404);
+    if (!UUID.test(input.id)) return message('Invalid collection.',400);
+    return await db.update('collections',input.id,{name,description}) ? message('Saved.') : message('Collection not found.',404);
   }
-  await db.prepare('INSERT INTO collections(id, name, description) VALUES (?, ?, ?)').bind(crypto.randomUUID(), name, description).run();
+  await db.rest('collections','POST',{id:crypto.randomUUID(),name,description});
   return message('Collection created.', 201);
 }

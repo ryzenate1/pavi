@@ -1,4 +1,3 @@
-import { env } from 'cloudflare:workers';
 import { parseRange, UUID } from '../../../lib/domain.mjs';
 
 const extensions = {
@@ -10,7 +9,7 @@ async function respond({ request, params, url, locals }, head = false) {
   if (!locals.owner) return new Response(null, { status: 403 });
   const { id } = params;
   if (!UUID.test(id)) return new Response(null, { status: 404 });
-  const row = await env.DB.prepare('SELECT size, media_type, filename, thumbnail_size FROM entries WHERE id = ? AND media_type IS NOT NULL').bind(id).first();
+  const row = await locals.db.one('entries',id,'size,media_type,filename,thumbnail_size');
   if (!row || !extensions[row.media_type]) return new Response(null, { status: 404 });
   const download = url.searchParams.has('download');
   const thumbnail = !download && url.searchParams.has('thumb') && row.thumbnail_size;
@@ -33,7 +32,7 @@ async function respond({ request, params, url, locals }, head = false) {
   headers.set('Content-Disposition', (download ? 'attachment' : 'inline') + '; filename="' + name + '.' + extensions[type] + '"');
   if (range) headers.set('Content-Range', 'bytes ' + range.offset + '-' + (range.offset + range.length - 1) + '/' + size);
   headers.set('Content-Length', String(range?.length ?? size));
-  const object = head ? await env.MEDIA.head(key) : await env.MEDIA.get(key, range ? { range } : undefined);
+  const object = await locals.db.media.read(key,range,head).catch(() => null);
   if (!object) return new Response(null, { status: 404 });
   return new Response(head ? null : object.body, { status: range ? 206 : 200, headers });
 }

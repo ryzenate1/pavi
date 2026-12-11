@@ -32,7 +32,7 @@ test('stored portfolio rows expose only validated public fields and links', asyn
     links: [{ title: 'Invalid', url: 'data:text/html,unsafe' }, { title: 'Home', url: 'https://example.org' }],
     skills: null,
   });
-  const result = await getPortfolio({ prepare: () => ({ first: async () => ({ content }) }) });
+  const result = await getPortfolio({ one: async () => ({ content: JSON.parse(content) }) });
   assert.equal(result.email, '');
   assert.equal(result.projects[0].title, 'One');
   assert.equal(result.projects[0].url, '');

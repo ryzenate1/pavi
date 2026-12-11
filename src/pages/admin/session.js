@@ -1,9 +1,9 @@
 import { env } from 'cloudflare:workers';
 import { isSameOrigin, readBytes } from '../../lib/domain.mjs';
-import { clearLoginAttempts, createLocalSession, localLoginConfigured, reserveLoginAttempt, revokeLocalSession, sessionCookie, sessionMaxAge, verifyLocalCredentials } from '../../lib/access.mjs';
+import { supabase, sessionCookie } from '../../lib/supabase.mjs';
 
 export async function POST({ request, url, locals, cookies, redirect }) {
-  if (!locals.localSanctuary) return new Response('Not found.', { status: 404 });
+  if (!locals.sanctuary) return new Response('Not found.', { status: 404 });
   if (!isSameOrigin(request)) return new Response('Invalid request origin.', { status: 403 });
   if (request.headers.get('content-type')?.split(';')[0] !== 'application/x-www-form-urlencoded') {
     return new Response('Unsupported form.', { status: 415 });
@@ -17,24 +17,32 @@ export async function POST({ request, url, locals, cookies, redirect }) {
     return new Response('Invalid form.', { status: 400 });
   }
 
-  const { DB } = env;
   const cookieOptions = { path: '/admin', httpOnly: true, sameSite: 'strict', secure: url.protocol === 'https:' };
-  const oldToken = cookies.get(sessionCookie)?.value;
   if (values.get('action') === 'logout') {
-    await revokeLocalSession(DB, env, oldToken);
     cookies.delete(sessionCookie, cookieOptions);
-    return redirect('/admin/login', 303);
+    try { await locals.db.signOut(); }
+    catch (error) {
+      if (![401,403].includes(error.status)) return new Response('Local cookie cleared. Server sign-out failed.',{status:503});
+    }
+    return redirect('/admin/login',303);
   }
   if (values.get('action') !== 'login') return new Response('Invalid form.', { status: 400 });
-  if (!localLoginConfigured(env)) return redirect('/admin/login?status=setup', 303);
-  if (!(await reserveLoginAttempt(DB))) return redirect('/admin/login?status=wait', 303);
-  if (!(await verifyLocalCredentials(env, values.get('username'), values.get('password')))) {
-    return redirect('/admin/login?status=invalid', 303);
+  const { success } = await env.LOGIN_LIMIT.limit({ key: request.headers.get('CF-Connecting-IP') || 'local' });
+  if (!success) return redirect('/admin/login?status=wait',303);
+  const name = values.get('username')?.trim().toLowerCase();
+  const email = name === 'pavithra' ? env.PAVITHRA_EMAIL : name === 'riyaz' ? env.RIYAZ_EMAIL : name;
+  const password = values.get('password');
+  if (!email?.includes('@') || !password || password.length>256) return redirect('/admin/login?status=invalid',303);
+  try {
+    const session = await supabase().signIn(email,password);
+    const db = supabase(session.access_token);
+    if (!await db.isOwner()) {
+      await db.signOut();
+      return redirect('/admin/login?status=invalid',303);
+    }
+    cookies.set(sessionCookie,session.access_token,{...cookieOptions,maxAge:Math.min(session.expires_in,3600)});
+    return redirect('/admin',303);
+  } catch (error) {
+    return redirect('/admin/login?status='+(error.status===429?'wait':'invalid'),303);
   }
-
-  await revokeLocalSession(DB, env, oldToken);
-  const token = await createLocalSession(DB, env);
-  await clearLoginAttempts(DB);
-  cookies.set(sessionCookie, token, { ...cookieOptions, maxAge: sessionMaxAge });
-  return redirect('/admin', 303);
 }

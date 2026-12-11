@@ -1,6 +1,5 @@
-import { env } from 'cloudflare:workers';
 import { defineMiddleware } from 'astro:middleware';
-import { allowLocalSanctuary, readLocalSession, sessionCookie } from './lib/access.mjs';
+import { supabase, sessionCookie } from './lib/supabase.mjs';
 import { isSameOrigin } from './lib/domain.mjs';
 
 export const onRequest = defineMiddleware(async ({ request, url, locals, cookies, redirect }, next) => {
@@ -8,13 +7,14 @@ export const onRequest = defineMiddleware(async ({ request, url, locals, cookies
   const loginRoute = url.pathname === '/admin/login';
   const sessionRoute = url.pathname === '/admin/session';
   let response;
-  if (privateRoute && !allowLocalSanctuary(url, import.meta.env.DEV)) {
+  if (privateRoute && url.protocol !== 'https:' && !['localhost','127.0.0.1','[::1]'].includes(url.hostname)) {
     response = new Response('Not found.', { status: 404 });
   } else if (privateRoute && !['GET', 'HEAD', 'OPTIONS'].includes(request.method) && !isSameOrigin(request)) {
     response = new Response('Invalid request origin.', { status: 403 });
   } else if (privateRoute) {
-    locals.localSanctuary = true;
-    if (!sessionRoute) locals.owner = await readLocalSession(env.DB, env, cookies.get(sessionCookie)?.value);
+    locals.sanctuary = true;
+    locals.db = supabase(cookies.get(sessionCookie)?.value);
+    if (!sessionRoute) locals.owner = await locals.db.isOwner();
     if (loginRoute && locals.owner) response = redirect('/admin', 303);
     else if (loginRoute || sessionRoute || locals.owner) response = await next();
     else if (url.pathname === '/admin' && ['GET', 'HEAD'].includes(request.method)) response = redirect('/admin/login', 303);

@@ -19,11 +19,16 @@ export const initialPortfolio = {
   links: [],
 };
 
+// Only the public pages may fall back during a database outage.
+export async function publishedPortfolio(db) {
+  try { return await getPortfolio(db); }
+  catch { return initialPortfolio; }
+}
+
 export async function getPortfolio(db) {
-  if (!db) return initialPortfolio;
-  const row = await db.prepare('SELECT content FROM portfolio WHERE id = 1').first();
+  const row = await db.one('portfolio',1,'content');
   if (!row) return initialPortfolio;
-  const data = normalizePortfolio({ ...initialPortfolio, ...JSON.parse(row.content) });
+  const data = normalizePortfolio({ ...initialPortfolio, ...row.content });
   if (!validEmail(data.email)) data.email = '';
   return data;
 }
@@ -56,6 +61,6 @@ export async function savePortfolio(db, input) {
   const data = normalizePortfolio(input);
   if (!data.name || !data.role || !data.degree || !data.college) return 'Add a name, role, degree and college.';
   if (!validEmail(data.email)) return 'Enter a valid contact email.';
-  await db.prepare('INSERT INTO portfolio(id, content) VALUES (1, ?) ON CONFLICT(id) DO UPDATE SET content = excluded.content').bind(JSON.stringify(data)).run();
+  await db.rest('portfolio','POST',{id:1,content:data},'resolution=merge-duplicates');
   return null;
 }

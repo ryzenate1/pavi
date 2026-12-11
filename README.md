@@ -1,39 +1,22 @@
 # Pavithra’s digital home
 
-Astro renders Pavithra’s portfolio. The Sanctuary runs only on this Mac, in the local development server. Its SQLite database and media files use the local Workers simulator under `.wrangler/state`. The local Sanctuary needs no cloud account, Supabase project, remote database, or remote media bucket.
+Astro on Cloudflare Workers serves the portfolio and the shared Sanctuary. Supabase Auth, PostgreSQL and private Storage handle account sessions, editable portfolio content, journals, collections, photos, videos and thumbnails. Site artwork and intentionally public portraits ship as static assets.
 
-## Local setup
+## Development
 
-Use Node 26.
+Use Node 26, run `npm ci` and `npm run dev`. The configured project is live. Changes from local development affect the same data as production. For isolated development, use a separate Supabase project and replace the URL and publishable key in `src/lib/supabase.mjs`. Never use a service-role key here.
 
-```sh
-npm ci
-npm run db:local
-npm run setup:sanctuary
-npm run dev
-```
+Email login works directly. For usernames set PAVITHRA_EMAIL and RIYAZ_EMAIL in the ignored .dev.vars file locally and as encrypted production Worker secrets on Cloudflare. Neither passwords nor session tokens belong in the repo.
 
-Open [the Sanctuary sign-in](http://127.0.0.1:4321/admin). The setup command prints the username and a randomly generated password once. It stores a salted verifier in `.dev.vars` with owner-only permissions. Run the command again to rotate the password and invalidate existing sessions. The server listens on the Mac’s loopback interface, so other devices won't be able to open the local address.
+## Database and access
 
-Sign-in attempts are rate limited. Sessions use HttpOnly, SameSite cookies and expire after 30 minutes of inactivity or eight hours total. Signing out revokes the session. The media endpoint checks the session even for downloads and video seeking. Keep `.dev.vars` and `.wrangler` out of version control and ordinary cloud sync. For sensitive files, enable FileVault or put the working data on encrypted storage. The application does not encrypt the local database or media files itself.
+The existing project has already been initialized in the dashboard. Only on a fresh project, run the SQL in supabase/migrations in order. Create the two accounts through Supabase Auth and disable public registration. In the SQL editor, insert their verified Auth UUIDs into sanctuary_private.owner using the two distinct slot values true and false. Never populate this table automatically from registrations. Both accounts have full shared access. Removing a membership revokes access on the next request.
 
-## Deploy the public portfolio to Cloudflare Workers
+The Worker checks active membership and session validity. PostgreSQL and Storage also enforce it through RLS. Access tokens use HttpOnly SameSite Strict cookies for up to an hour. Private files stream through /admin/media with no public URLs. Keep the sanctuary bucket private. The system has no end-to-end encryption. Use separate strong passwords.
 
-Connect the main branch of the repository to the `pavithra-digital-home-production` Worker. In that Worker, connect the repository to Workers Builds. Use Node 26, build command `npm run build` and deploy command `npx wrangler deploy`. For a manual deployment, run `npx wrangler login` and `npm run deploy`. The public Worker uses workers.dev and has no database, media bucket or login. All /admin routes return 404. Do not add local secrets to Workers.
+## Deployment
 
-The public copy comes from `initialPortfolio` in `src/lib/portfolio.mjs`. Local editor changes stay local. Transfer only reviewed public edits to that object and redeploy. To change the local password in zsh, run `read -rs 'pass?New password: ' && printf '%s' "$pass" | node scripts/setup-sanctuary.mjs --stdin`, then `unset pass` and restart dev.
-
-## Content and storage
-
-- **Edit portfolio** publishes the homepage headline, introduction, education, skills, projects, achievements and contact details. Skills, project history, achievements and contact links start blank so Pavithra can add her own.
-- Uploads are limited to 40 MB per file. Use JPEG, PNG, WebP, GIF, MP4, WebM or MOV. On phones, JPEG photos and H.264 MP4 videos give the broadest playback support.
-- Gallery shows photos in a collage-style grid. Clips shows videos with swipe and keyboard navigation in the viewer.
-- Highlights and slideshows play the latest 36 matching media entries. A collage takes up to nine of those photos and can be downloaded as a JPEG.
-- Stop the local server before backing up `.wrangler/state` to an encrypted destination. Keep the SQLite database and the media files together. The application links each original to its database entry by ID.
-- The three supplied portraits are intentionally public, optimized WebP copies with source metadata stripped. Sanctuary uploads go to local private storage outside the public assets folder.
-- The Worker serves the new site from `src/pages`.
-
-Run `npm test` for input validation and local session tests. `npm run build` automatically selects the public production environment and checks for private files and media bindings. Run `npm run deploy -- --dry-run` to check the package locally.
+Cloudflare Worker pavi tracks main. Build with `npm run build` and deploy with `npx wrangler deploy`. Use `npm test` and `npm run deploy -- --dry-run` before pushing. Check that anonymous requests to /admin/api and /admin/media return 401. The original migrations/ folder is historical SQLite DDL and must never be run against Supabase.
 
 ## Artwork credits
 

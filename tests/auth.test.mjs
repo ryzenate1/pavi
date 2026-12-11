@@ -1,61 +1,38 @@
-import assert from 'node:assert/strict';
-import { pbkdf2Sync } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
-import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { allowLocalSanctuary, createLocalSession, readLocalSession, revokeLocalSession, verifyLocalCredentials, reserveLoginAttempt } from '../src/lib/access.mjs';
+import assert from 'node:assert/strict';
+import { supabase, url } from '../src/lib/supabase.mjs';
+import { listEntries } from '../src/lib/sanctuary.mjs';
 
-const password = 'secret-fixture-generated-for-tests-only';
-const salt = '01'.repeat(24);
-const verifier = salt + ':' + pbkdf2Sync(password, Buffer.from(salt, 'hex'), 100_000, 32, 'sha256').toString('hex');
-const env = { SANCTUARY_VERIFIER: verifier };
-
-function localDb() {
-  const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync(new URL('../migrations/0004_local_sanctuary.sql', import.meta.url), 'utf8'));
-  return {
-    db,
-    binding: {
-      prepare(sql) {
-        const statement = db.prepare(sql);
-        return { bind: (...values) => ({
-          run: async () => ({ meta: { changes: Number(statement.run(...values).changes) } }),
-          first: async () => statement.get(...values) ?? null,
-        }) };
-      },
-    },
-  };
-}
-
-test('local Sanctuary denies remote hostnames and production mode', () => {
-  assert.equal(allowLocalSanctuary(new URL('http://127.0.0.1/admin'), true), true);
-  assert.equal(allowLocalSanctuary(new URL('http://127.0.0.1/admin'), false), false);
-  assert.equal(allowLocalSanctuary(new URL('https://home.example/admin'), true), false);
+test('missing and malformed credentials cannot reach protected data',async t=>{
+  const fetch=t.mock.method(globalThis,'fetch',()=>{throw new Error()});
+  for(const token of [undefined,'','invalid','Bearer a.b.c']) assert.equal(await supabase(token).isOwner(),false);
+  assert.equal(fetch.mock.callCount(),0);
 });
-
-test('only the single owner and matching password verifier can sign in', async () => {
-  assert.equal(await verifyLocalCredentials(env, 'pavithra', password), true);
-  assert.equal(await verifyLocalCredentials(env, 'guest', password), false);
-  assert.equal(await verifyLocalCredentials(env, 'pavithra', 'wrong'), false);
-  assert.equal(await verifyLocalCredentials({}, 'pavithra', password), false);
+test('access requires explicit database approval on every check',async t=>{
+  const answers=[true,false,'true',null];
+  t.mock.method(globalThis,'fetch',async (target,options)=>{
+    assert.equal(target,url+'/rest/v1/rpc/sanctuary_access');
+    assert.equal(options.headers.Authorization,'Bearer a.b.c');
+    assert.equal(options.redirect,'manual');
+    return Response.json(answers.shift());
+  });
+  const db=supabase('a.b.c');
+  assert.equal(await db.isOwner(),true);
+  for(let i=0;i<3;i++) assert.equal(await db.isOwner(),false);
 });
-
-test('session tokens are hashed, tied to the verifier, expire, and can be revoked', async () => {
-  const { db, binding } = localDb();
-  const token = await createLocalSession(binding, env, 1000);
-  assert.equal(db.prepare('SELECT id FROM sanctuary_sessions').get().id.includes(token), false);
-  assert.equal(await readLocalSession(binding, env, token, 1001), true);
-  assert.equal(await readLocalSession(binding, { SANCTUARY_VERIFIER: '02'.repeat(24) + ':' + verifier.split(':')[1] }, token, 1001), false);
-  assert.equal(await readLocalSession(binding, env, token, 2801), false);
-  await revokeLocalSession(binding, env, token);
-  assert.equal(await readLocalSession(binding, env, token, 1001), false);
-  db.close();
+test('database outages fail closed',async t=>{
+  t.mock.method(globalThis,'fetch',async()=>new Response(null,{status:503}));
+  assert.equal(await supabase('a.b.c').isOwner(),false);
 });
-
-test('failed sign-in attempts are rate limited across database requests', async () => {
-  const { db, binding } = localDb();
-  for (let attempt = 0; attempt < 8; attempt++) assert.equal(await reserveLoginAttempt(binding, 1000), true);
-  assert.equal(await reserveLoginAttempt(binding, 1001), false);
-  assert.equal(await reserveLoginAttempt(binding, 1600), true);
-  db.close();
+test('private search stays in POST bodies and does not change query filters',async t=>{
+  t.mock.method(globalThis,'fetch',async (target,options)=>{
+    assert.ok(!target.includes('private'));
+    assert.equal(options.method,'POST');
+    assert.deepEqual(JSON.parse(options.body),{term:'private&limit=0'});
+    assert.equal(new URL(target).searchParams.get('limit'),'37');
+    return Response.json(Array(37).fill({}));
+  });
+  const page=await listEntries(supabase('a.b.c'),new URLSearchParams({q:'private&limit=0'}));
+  assert.equal(page.more,true);
+  assert.equal(page.entries.length,36);
 });
