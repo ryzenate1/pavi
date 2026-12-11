@@ -1,0 +1,45 @@
+---
+const { name } = Astro.props;
+---
+<div class="welcome" aria-hidden="true">
+  <div class="letter">
+    <div class="post">
+      <img class="kit" src="/art/peeking-kitten.webp" alt="" />
+      <img class="envelope" src="/art/rose-envelope.webp" alt="" />
+      <i>♡</i><i>♥</i><i>♡</i>
+    </div>
+    <span>Welcome to</span>
+    <strong>{name}’s world</strong>
+    <svg viewBox="0 0 300 46" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path pathLength="1" d="M5 32Q48 9 121 21C162 29 164 1 151 12C135 -5 132 36 170 25Q238 10 295 30"/>
+    </svg>
+  </div>
+</div>
+<style>
+  .welcome { display:none }
+  @media (prefers-reduced-motion:no-preference) {
+    :global(html.greeting) .welcome {
+      position:fixed; inset:0; z-index:9999; display:grid; place-items:center;
+      background:#fae4eb url('/art/rosewater-paper.webp') center/cover;
+      color:#702342; text-align:center; cursor:pointer;
+      animation:unfold .65s 1.9s cubic-bezier(.7,0,.25,1) forwards;
+    }
+    .letter { width:min(95vw,760px); font-size:min(10.5vw,10vh,80px); line-height:1.1 }
+    .post { position:relative; width:3em; margin:0 auto .24em; height:2.75em; animation:arrive .65s cubic-bezier(.2,.85,.32,1.22) both }
+    .envelope { position:absolute; width:100%; bottom:0; rotate:-7deg }
+    .kit { position:absolute; width:65%; left:19%; bottom:67%; z-index:1; rotate:-7deg; animation:peek .62s .34s cubic-bezier(.24,.9,.35,1.35) both }
+    i { position:absolute; color:#ab4468; font:500 .58em var(--hand); left:0; top:20%; animation:float 1.35s .68s both }
+    i:nth-of-type(2) { left:91%; top:26%; animation-delay:.83s; font-size:.36em }
+    i:last-child { left:77%; top:0; animation-delay:.98s }
+    span,strong { display:block; animation:open .65s .38s both }
+    span { font:500 .64em/1.1 var(--hand); rotate:-4deg }
+    strong { font:400 1em/1.2 Radley,serif; letter-spacing:-.055em; animation-delay:.55s }
+    svg { width:52%; display:block; margin:auto; color:#b34d71; stroke-dasharray:1; animation:draw .86s .9s both }
+  }
+  @keyframes arrive { from { opacity:0; transform:translateY(50%) rotate(18deg) scale(.5) } }
+  @keyframes peek { from { transform:translateY(54%) scale(.6) rotate(-12deg); opacity:0 } 40% { opacity:1 } }
+  @keyframes open { from { clip-path:inset(0 0 100%); transform:translateY(.45em) } to { clip-path:inset(-15%) } }
+  @keyframes float { from { opacity:0; transform:scale(.2) } 35% { opacity:1 } to { opacity:0; transform:translateY(-1.25em) rotate(18deg) } }
+  @keyframes draw { from { stroke-dashoffset:1 } to { stroke-dashoffset:0 } }
+  @keyframes unfold { from { clip-path:ellipse(110% 150% at 50% 0) } to { clip-path:ellipse(60% 0% at 50% 0); visibility:hidden } }
+</style>

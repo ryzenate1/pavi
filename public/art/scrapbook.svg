@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="rose-mark" viewBox="0 0 44 44">
+    <path d="M22 18c-3-3-6-10-2-12s7 5 5 10c5-5 11-5 12-1s-6 7-10 7c6 1 10 5 8 8s-8 1-11-4c2 6 0 12-4 11s-5-8-2-12c-4 4-11 5-12 0s6-7 12-6c-5-4-6-10-2-11 2-1 5 3 6 10Z" fill="#e6acc3" stroke="#873c60" stroke-width="1.1" stroke-linejoin="round"/>
+    <circle cx="22" cy="22" r="3" fill="#7d3458"/>
+  </symbol>
+  <symbol id="thread" viewBox="0 0 236 26">
+    <path d="M1 14c11 0 11-4 21-4s11 4 22 4 11-4 21-4 11 4 22 4 11-4 21-4m20 4c11 0 11-4 21-4s11 4 22 4 11-4 21-4 11 4 22 4 11-4 21-4" fill="none" stroke="#be7996" stroke-width="1.1" stroke-dasharray="2 2" stroke-linecap="round"/>
+    <path d="M118 18c-1-2-6-4-6-8 0-3 5-4 6 0 1-4 6-3 6 0 0 3-5 6-6 8Z" fill="#b26687"/>
+  </symbol>
+  <symbol id="cat-stamp" viewBox="0 0 76 86">
+    <path d="M7 5h62v76H7z" fill="#edbcd0"/>
+    <path d="M7 5h62v76H7z" fill="none" stroke="#fbecf2" stroke-width="4" stroke-dasharray="1 5" stroke-linecap="round"/>
+    <path d="M13 11h50v64H13z" fill="none" stroke="#a85880" stroke-width="1"/>
+    <path d="M22 44 20 26l13 9c4-1 7-1 11 0l12-9-2 18c5 11-3 17-16 17-12 0-21-6-16-17Zm5 2 5 1m12 0 5-1m-13 6 2 1 2-1M22 52l-5-1m6 5-5 1m37-5 5-2m-6 6 6 1" fill="none" stroke="#88395f" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/>
+    <path d="M28 65h20" stroke="#a85880" stroke-width="1"/>
+  </symbol>
+  <symbol id="washi" viewBox="0 0 130 44">
+    <defs>
+      <pattern id="tapePattern" width="10" height="10" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+        <rect width="10" height="10" fill="#edb9cc"/>
+        <path d="M0 0h2v10H0z" fill="#fff1f5"/>
+      </pattern>
+    </defs>
+    <path d="m4 1 123 1-4 5 4 4-3 4 3 5-3 5 3 4-2 6 2 7L1 42l4-5-4-4 4-5-4-5 3-5-3-5 4-5Z" fill="url(#tapePattern)" stroke="#ca859e" stroke-width=".65"/>
+  </symbol>
+</svg>

@@ -1,0 +1,28 @@
+.sanctuary-login {
+  min-height: 100svh;
+  display: grid;
+  place-content: center;
+  padding: 65px 18px 40px;
+  background: #f4dbe7 url('/art/rosewater-paper.webp') center / cover;
+}
+.login-card {
+  isolation: isolate;
+  position: relative;
+  overflow: hidden;
+  width: min(100%, 420px);
+  padding: clamp(24px, 5vw, 40px);
+  border: 1px solid #a6638055;
+  border-radius: 24px 10px 24px 10px;
+  background: #fff8fa;
+  box-shadow: 0 12px 45px #6c2e4b17;
+}
+.login-back { position: absolute; top: 24px; left: clamp(18px, 5vw, 65px); }
+.login-lock { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: #f4d8e6; color: var(--rose); margin-bottom: 12px; }
+.login-card h1 { color: var(--deep); font-size: clamp(40px, 9vw, 64px); }
+.login-card > p { color: var(--muted); margin: 9px 0 22px; }
+.login-card form { display: grid; gap: 14px; }
+.login-card label { color: var(--deep); font-size: 14px; font-weight: 650; }
+.login-card input:not([type=hidden]) { display: block; width: 100%; min-height: 46px; margin-top: 4px; padding: 8px 10px; background: #fffdfd; border: 1px solid #d5abbc; border-radius: 7px; color: var(--ink); font-size: 16px; }
+.login-card .button { justify-self: start; min-width: 110px; }
+.login-card .login-error { margin: 0; padding: 8px 10px; color: var(--deep); background: #f6dce7; border-radius: 6px; }
+.login-cat { width: 94px; height: auto; position: absolute; bottom: 0; right: 9px; z-index: -1; }

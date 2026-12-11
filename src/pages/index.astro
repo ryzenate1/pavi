@@ -1,0 +1,174 @@
+---
+import { env } from 'cloudflare:workers';
+import Shell from '../layouts/Shell.astro';
+import Welcome from '../components/Welcome.astro';
+import Lock from '../components/Lock.astro';
+import GardenHeader from '../components/GardenHeader.astro';
+import ScrapMark from '../components/ScrapMark.astro';
+import '../styles/portfolio.css';
+import 'lenis/dist/lenis.css';
+import '@fontsource/radley/latin-400.css';
+import { getPortfolio } from '../lib/portfolio.mjs';
+import { getShowcase } from '../lib/showcase.mjs';
+
+const p = await getPortfolio(env.DB);
+const showcase = getShowcase(p);
+const mail = p.email ? 'mailto:' + encodeURIComponent(p.email.split('@')[0]) + '@' + p.email.split('@')[1] : '';
+const previewBackground = Astro.url.searchParams.get('background') === 'art';
+const littleJoys = [
+  { image: 'sleeping-in', label: 'Sleeping in', alt: 'A gingham pillow and pink quilt in the afternoon sun' },
+  { image: 'cats-in-the-sun', label: 'Cats', alt: 'Two cats lounging on a rosy window cushion' },
+  { image: 'tea-for-two', label: 'Time with Riyaz', alt: 'Two cups of tea together by a window' },
+];
+---
+<Shell title={p.name + (import.meta.env.DEV ? ' • Portfolio & Sanctuary' : ' • Portfolio')} description={p.introduction}>
+  <script slot="head" is:inline src="/welcome.js"></script>
+  <Welcome name={p.name} />
+  <div class="garden-site" id="top">
+    <GardenHeader name={p.name} />
+    <main id="main">
+      <section class:list={["garden-hero", { "garden-hero-art": previewBackground }]} aria-labelledby="hero-name">
+        <div class="garden-wrap hero-layout">
+          <div class="hero-words">
+            <h1 id="hero-name">{p.name}<span>.</span></h1>
+            <p class="hero-line">{p.heroMiddle} {p.heroEnd}.</p>
+            <p class="hero-intro">{p.introduction}</p>
+            <div class="garden-actions">
+              <a class="garden-button garden-primary" href="#work">Explore my work</a>
+              {import.meta.env.DEV && <a class="garden-button garden-secondary" href="/admin"><Lock /> Enter Sanctuary</a>}
+            </div>
+            <dl class="hero-facts">
+              <div><dt>{p.role}</dt><dd>{p.degree}</dd></div>
+              <div><dt>College</dt><dd>{p.college}{p.place ? ', ' + p.place : ''}</dd></div>
+            </dl>
+          </div>
+          <div class="portrait-stage">
+            <div class="portrait-paper" aria-hidden="true"></div>
+            <div class="portrait-frame" data-portrait>
+              <div class="portrait-mask">
+                <a class="portrait-link" href="/portraits/pavithra.webp" data-portrait-photo={p.name} aria-label="View portrait of Pavithra">
+                  <img class="hero-photo" src="/portraits/pavithra.webp" srcset="/portraits/pavithra-small.webp 440w, /portraits/pavithra.webp 720w" sizes="(max-width: 700px) 74vw, (max-width: 1000px) 41vw, 458px" width="720" height="960" alt="Pavithra standing by pink bougainvillea" fetchpriority="high" decoding="async" />
+                </a>
+              </div>
+              <div class="portrait-caption">{p.name}</div>
+            </div>
+            <figure class="portrait-inset portrait-inset-mirror" data-portrait-accent>
+              <a class="portrait-link" href="/portraits/in-the-garden.webp" data-portrait-photo="Bougainvillea" aria-label="View Pavithra’s bougainvillea photo">
+                <img src="/portraits/in-the-garden.webp" width="500" height="667" alt="Pavithra turning toward the bougainvillea" decoding="async" />
+              </a>
+              <figcaption>Bougainvillea</figcaption>
+            </figure>
+            <figure class="portrait-inset" data-portrait-accent>
+              <a class="portrait-link" href="/portraits/garden-detail.webp" data-portrait-photo="In the garden" aria-label="View Pavithra’s garden photo">
+                <img src="/portraits/garden-detail.webp" width="420" height="746" alt="A candid portrait of Pavithra among flowers" decoding="async" />
+              </a>
+              <figcaption>In the garden</figcaption>
+            </figure>
+            <img class="hero-botanical" src="/art/bougainvillea.webp" width="360" height="360" alt="" aria-hidden="true" decoding="async" />
+            <img class="portrait-ribbon" src="/art/rose-ribbon.webp" alt="" width="320" height="240" decoding="async" />
+            <ScrapMark class="photo-tape" mark="washi" viewBox="0 0 130 44" />
+            <img class="portrait-charms" src="/art/heart-charms.webp" width="270" height="187" alt="" decoding="async" />
+          </div>
+        </div>
+      </section>
+
+      <div class="garden-wrap chapter-divider" aria-hidden="true"><ScrapMark mark="thread" viewBox="0 0 236 26" /></div>
+      <section class="garden-wrap garden-section about-garden" id="about" aria-labelledby="about-title">
+        <div>
+          <h2 id="about-title">A little about me</h2>
+          <div class="about-stickers" aria-hidden="true">
+            <img class="about-pressed-flower" src="/art/pressed-cosmos.webp" width="274" height="350" alt="" loading="lazy" decoding="async" />
+            <img class="about-kitten" src="/art/sleeping-kitten.webp" width="246" height="245" alt="" loading="lazy" decoding="async" />
+          </div>
+        </div>
+        <div class="about-garden-copy">
+          <p>{p.about}</p>
+          <dl class="about-facts">
+            {p.age && <div><dt>Age</dt><dd>{p.age}</dd></div>}
+            <div><dt>Studies</dt><dd>{p.degree}</dd></div>
+            {p.place && <div><dt>Based in</dt><dd>{p.place}</dd></div>}
+          </dl>
+        </div>
+      </section>
+
+      <section class="work-garden" id="work">
+        <div class="garden-wrap garden-section">
+          <h2 class="garden-section-head">My little corner</h2>
+          <div class="garden-projects">
+            {showcase.map((project, index) => (
+              <article class="garden-project">
+                <a class="case-link" href={'/work/' + (index + 1)} data-case={JSON.stringify(project)}>
+                  <div class="case-cover" data-tone={index % 4}>
+                    {project.image ? <img src={project.image} alt="" width="950" height="1193" loading="lazy" decoding="async" /> : <span class="case-letter" aria-hidden="true">{Array.from(project.title)[0]}</span>}
+                    <span class="case-arrow" aria-hidden="true">↗</span>
+                  </div>
+                  <div class="case-caption">
+                    <h3>{project.title}</h3>
+                    {project.description && <p>{project.description}</p>}
+                  </div>
+                </a>
+              </article>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      <section class="garden-section garden-wrap little-joys" id="learning" aria-labelledby="joys-title">
+        <h2 id="joys-title">Little joys</h2>
+        <div class="joy-photos">
+          {littleJoys.map(joy => <figure class="joy-photo">
+            <img src={'/art/' + joy.image + '.webp'} width="600" height="450" alt={joy.alt} loading="lazy" decoding="async" />
+            <figcaption>{joy.label}</figcaption>
+          </figure>)}
+        </div>
+        {(!!p.skills.length || !!p.achievements.length) && <div class="personal-details">
+          {!!p.skills.length && <div><h3>Skills</h3><ul>{p.skills.map(skill => <li>{skill}</li>)}</ul></div>}
+          {!!p.achievements.length && <div class="milestones"><h3>Milestones</h3><ul>{p.achievements.map(item => <li><strong>{item.title}</strong>{item.description && <p>{item.description}</p>}{item.url && <a href={item.url}>View achievement</a>}</li>)}</ul></div>}
+        </div>}
+      </section>
+
+      <section id="contact" class="contact-garden">
+        <div class="garden-wrap garden-section contact-layout">
+          <div class="contact-message"><img class="contact-envelope" src="/art/rose-envelope.webp" width="310" height="207" alt="" loading="lazy" decoding="async" /><h2>Say hello</h2><p>{p.contact}</p>
+            {mail && <a class="garden-button garden-primary" href={mail}>Email {p.name}</a>}
+            {!!p.links.length && <ul class="garden-socials">{p.links.map(link => <li><a href={link.url}>{link.title} ↗</a></li>)}</ul>}
+          </div>
+          {import.meta.env.DEV && <aside class="sanctuary-invitation">
+            <div class="invitation-icon"><Lock /></div>
+            <ScrapMark class="invit-cat" mark="cat-stamp" viewBox="0 0 76 86" />
+            <h3>Sanctuary</h3><p>A private place for the moments I want to keep.</p>
+            <a class="garden-button garden-secondary" href="/admin">Owner sign-in</a>
+          </aside>}
+        </div>
+        <footer class="garden-wrap garden-footer">
+          <span>{p.name}</span>
+          <button class="footer-cat" type="button" aria-label="Greet the kitten" hidden>
+            <img src="/art/peeking-kitten.webp" width="270" height="110" alt="" loading="lazy" decoding="async" />
+            <span class="footer-cat-heart" aria-hidden="true">♥</span>
+          </button>
+          <p class="visually-hidden" id="cat-greeting" role="status"></p>
+          <a href="#top">Back to top</a>
+        </footer>
+      </section>
+    </main>
+    <dialog data-lenis-prevent class="portrait-dialog" aria-labelledby="portrait-dialog-title">
+      <div class="photo-viewer">
+        <div class="photo-toolbar">
+          <h2 id="portrait-dialog-title">Garden photos</h2>
+          <button class="photo-control photo-close" type="button" aria-label="Close photos">×</button>
+        </div>
+        <figure class="photo-view">
+          <img alt="" />
+          <figcaption></figcaption>
+        </figure>
+        <div class="photo-toolbar photo-paging">
+          <button class="photo-control photo-prev" type="button">Previous</button>
+          <span class="photo-count" aria-live="polite"></span>
+          <button class="photo-control photo-next" type="button">Next</button>
+        </div>
+      </div>
+    </dialog>
+    <div id="case-root"></div>
+  </div>
+  <script src="../lib/public-motion.js"></script>
+</Shell>

@@ -1,0 +1,6 @@
+---
+const { mark, class: className, viewBox = '0 0 44 44' } = Astro.props;
+---
+<svg class={className} viewBox={viewBox} fill="none" aria-hidden="true" focusable="false">
+  <use href={'/art/scrapbook.svg#' + mark} />
+</svg>

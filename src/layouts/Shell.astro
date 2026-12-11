@@ -1,0 +1,24 @@
+---
+import '@fontsource-variable/dm-sans/wght.css';
+import '@fontsource-variable/bricolage-grotesque/wght.css';
+import '@fontsource/caveat/latin-500.css';
+import '../styles/site.css';
+const { title, description, privatePage = false } = Astro.props;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#f9edf3" />
+    <meta name="description" content={description} />
+    {privatePage && <meta name="robots" content="noindex,nofollow,noarchive" />}
+    <link rel="icon" href="/flower.svg" type="image/svg+xml" />
+    <title>{title}</title>
+    <slot name="head" />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <slot />
+  </body>
+</html>

@@ -1,0 +1,38 @@
+---
+import { env } from 'cloudflare:workers';
+import Shell from '../../layouts/Shell.astro';
+import GardenHeader from '../../components/GardenHeader.astro';
+import '../../styles/portfolio.css';
+import { getPortfolio } from '../../lib/portfolio.mjs';
+import { getShowcase } from '../../lib/showcase.mjs';
+
+const p = await getPortfolio(env.DB);
+const id = Astro.params.id || '';
+const index = /^\d{1,2}$/.test(id) ? Number(id) - 1 : -1;
+const project = getShowcase(p)[index];
+if (!project) return new Response('Project not found.', { status: 404 });
+---
+<Shell title={project.title + ' • ' + p.name} description={project.description || project.title}>
+  <div class="garden-site">
+    <GardenHeader name={p.name} casePage />
+    <main class="garden-wrap garden-section case-page" id="main">
+      <a class="case-open" href="/#work">← Back to work</a>
+      <p class="garden-label">{project.type || 'Project'}</p>
+      <h1>{project.title}</h1>
+      <div class="case-page-grid">
+        <div class="case-cover" data-tone={index % 4}>
+          {project.image ? <img src={project.image} width="950" height="1193" alt="Pink flowers and an open notebook" /> : <span class="case-letter" aria-hidden="true">{Array.from(project.title)[0]}</span>}
+        </div>
+        <div>
+          {project.description && <p>{project.description}</p>}
+          {(project.approach || project.takeaways) && <div class="case-notes">
+            {project.approach && <section><h3>Approach</h3><p>{project.approach}</p></section>}
+            {project.takeaways && <section><h3>Takeaways</h3><p>{project.takeaways}</p></section>}
+          </div>}
+          {project.url && <a class="garden-button garden-primary" href={project.url}>Visit project ↗</a>}
+          {!project.description && !project.url && <p>Project details are coming soon.</p>}
+        </div>
+      </div>
+    </main>
+  </div>
+</Shell>

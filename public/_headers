@@ -1,0 +1,13 @@
+/*
+  X-Content-Type-Options: nosniff
+  Strict-Transport-Security: max-age=31536000
+  Referrer-Policy: no-referrer
+  Cross-Origin-Resource-Policy: same-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
+
+/art/*
+  Cache-Control: public, max-age=86400
+
+/portraits/*
+  Cache-Control: public, max-age=3600, must-revalidate

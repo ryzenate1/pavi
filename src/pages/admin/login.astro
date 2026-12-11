@@ -1,0 +1,32 @@
+---
+import Shell from '../../layouts/Shell.astro';
+import Lock from '../../components/Lock.astro';
+import '../../styles/login.css';
+
+if (!Astro.locals.localSanctuary) return new Response('Not found.', { status: 404 });
+const status = Astro.url.searchParams.get('status');
+const errors = {
+  invalid: 'The username or password didn’t match.',
+  wait: 'Too many attempts. Wait 10 minutes, then try again.',
+  setup: 'Set up the owner login before signing in.',
+};
+const error = Object.hasOwn(errors, status) ? errors[status] : '';
+---
+<Shell title="Sign in to Sanctuary" description="Pavithra’s local Sanctuary sign-in" privatePage>
+  <main class="sanctuary-login" id="main">
+    <a class="simple-link login-back" href="/">← Back to portfolio</a>
+    <div class="login-card">
+      <div class="login-lock"><Lock /></div>
+      <h1>Sanctuary</h1>
+      <p>Sign in to Pavithra’s private journal on this Mac.</p>
+      <form method="post" action="/admin/session">
+        <input type="hidden" name="action" value="login" />
+        {error && <p class="login-error" role="alert">{error}</p>}
+        <label>Username<input name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required maxlength="64" /></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required maxlength="256" /></label>
+        <button class="button primary" type="submit">Sign in</button>
+      </form>
+      <img class="login-cat" src="/art/sleeping-kitten.webp" alt="" width="246" height="245" />
+    </div>
+  </main>
+</Shell>

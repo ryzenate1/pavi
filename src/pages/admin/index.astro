@@ -1,0 +1,98 @@
+---
+import Shell from '../../layouts/Shell.astro';
+import ScrapMark from '../../components/ScrapMark.astro';
+import '../../styles/admin.css';
+if (!Astro.locals.owner) return new Response('Sign in required.', { status: 403, headers: { 'Cache-Control': 'no-store, private' } });
+---
+<Shell title="Pavithra’s Sanctuary" description="Pavithra’s private sanctuary" privatePage>
+  <header class="site-header">
+    <div class="wrap sanctuary-header">
+      <a class="wordmark" href="/admin"><img src="/flower.svg" alt="" width="34" height="34" />Sanctuary<span>.</span></a>
+      <div class="header-actions"><a class="simple-link" href="/">Portfolio ↗</a><form method="post" action="/admin/session"><input type="hidden" name="action" value="logout" /><button class="private-link" type="submit">Sign out</button></form></div>
+    </div>
+  </header>
+  <main class="wrap sanctuary" id="main">
+    <div class="journal-head">
+      <img class="journal-floral" src="/art/bougainvillea.webp" width="220" height="220" alt="" />
+      <img class="journal-cat" src="/art/sleeping-kitten.webp" width="246" height="245" alt="" />
+      <ScrapMark class="journal-tape" mark="washi" viewBox="0 0 130 44" />
+      <div><h1>Little moments</h1><p class="muted">Your private photo journal.</p></div>
+      <button class="button primary" data-action="new-memory" type="button"><span aria-hidden="true">＋</span> Add a memory</button>
+    </div>
+    <nav class="journal-nav" aria-label="Sanctuary">
+      <button class="journal-tab" data-view="timeline" aria-current="page">Timeline</button>
+      <button class="journal-tab" data-view="gallery">Gallery</button>
+      <button class="journal-tab" data-view="clips">Clips</button>
+      <button class="journal-tab" data-view="collections">Collections</button>
+      <button class="journal-tab" data-view="diary">Diary</button>
+      <button class="journal-tab" data-view="notes">Notes</button>
+      <button class="journal-tab" data-view="portfolio">Edit portfolio</button>
+    </nav>
+    <p id="notice" class="notice" role="status" aria-live="polite" hidden></p>
+    <section id="memory-panel" aria-labelledby="view-title">
+      <div class="section-top">
+        <div><h2 id="view-title">Timeline</h2><p id="view-description" class="muted" hidden></p></div>
+        <div id="view-tools" class="view-tools"></div>
+      </div>
+      <section id="highlights" class="highlight-panel" aria-labelledby="highlights-title" hidden>
+        <div class="highlight-head"><h3 id="highlights-title">Highlights</h3><div id="highlight-actions" class="inline-actions"></div></div>
+        <div id="highlight-list" class="highlight-list"></div>
+      </section>
+      <div id="entry-tools" class="entry-tools">
+        <label class="search"><span class="visually-hidden">Search by title, caption or date</span><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Search your journal…" maxlength="120" /></label>
+        <button id="favorites" class="button" type="button" aria-pressed="false"><span aria-hidden="true">♡</span> Favorites</button>
+      </div>
+      <div id="entries" aria-busy="true"><p class="muted">Opening your journal…</p></div>
+      <button id="load-more" type="button" class="button load-more" hidden>Load older entries</button>
+    </section>
+    <section id="portfolio-panel" aria-labelledby="portfolio-title" hidden>
+      <div class="section-top"><div><h2 id="portfolio-title">Edit portfolio</h2><p class="muted">Publishing updates the public website.</p></div></div>
+      <form id="portfolio-form" class="portfolio-form" method="post">
+        <fieldset>
+          <legend>Introduction</legend>
+          <div class="field-pair"><label>Name<input name="name" required maxlength="180" /></label><label>Age<input name="age" maxlength="180" /></label></div>
+          <div class="field-pair"><label>Headline, second line<input name="heroMiddle" maxlength="32" /></label><label>Headline, third line<input name="heroEnd" maxlength="32" /></label></div>
+          <label>Role<input name="role" required maxlength="180" /></label>
+          <label>Homepage introduction<textarea name="introduction" rows="3" maxlength="2500"></textarea></label>
+          <label>About me<textarea name="about" rows="4" maxlength="2500"></textarea></label>
+        </fieldset>
+        <fieldset><legend>Education &amp; skills</legend><label>Degree<input name="degree" required maxlength="180" /></label><label>College<input name="college" required maxlength="180" /></label><label>Location<input name="place" maxlength="180" /></label><label>Skills <small>One per line</small><textarea name="skills" rows="4"></textarea></label></fieldset>
+        <fieldset><legend>Projects</legend><div data-rows="projects"></div><button class="button" type="button" data-add-row="projects">Add project</button></fieldset>
+        <fieldset><legend>Achievements</legend><div data-rows="achievements"></div><button class="button" type="button" data-add-row="achievements">Add achievement</button></fieldset>
+        <fieldset><legend>Contact</legend><label>Contact introduction<textarea name="contact" maxlength="2500" rows="3"></textarea></label><label>Public email address<input name="email" type="email" maxlength="180" /></label><div data-rows="links"></div><button class="button" type="button" data-add-row="links">Add contact link</button></fieldset>
+        <div class="publish-bar"><button type="submit" class="button primary">Publish portfolio</button><p class="form-message" role="status"></p></div>
+      </form>
+    </section>
+  </main>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="entry-form" class="sheet-form" method="post">
+      <div class="dialog-top"><h2 id="editor-title">Add a memory</h2><button class="icon-button" type="button" data-action="close-editor" aria-label="Close editor">×</button></div>
+      <label>Title<input name="title" required maxlength="120" /></label>
+      <div class="field-pair">
+        <label id="date-field">Date<input name="happened_on" type="date" required /></label>
+        <label id="collection-field">Collection<select name="collection_id"></select></label>
+      </div>
+      <label><span id="entry-body-label">Caption</span><textarea name="body" rows="5" maxlength="16000"></textarea></label>
+      <label id="file-field">Photos or videos <small>Up to 40 MB each</small><input name="file" type="file" multiple accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime,.mov" /></label>
+      <div class="dialog-actions"><button type="submit" class="button primary">Save</button><button type="button" class="button" data-action="close-editor">Cancel</button></div>
+      <p class="form-message" role="status"></p>
+    </form>
+  </dialog>
+  <dialog id="story" class="story-dialog" aria-labelledby="story-title">
+    <div class="story-shell">
+      <div class="story-top"><div id="story-progress" class="story-progress" aria-hidden="true"></div><button class="icon-button inverse" aria-label="Close viewer" data-action="close-story">×</button></div>
+      <div id="story-media" class="story-media"></div>
+      <div class="story-caption"><h2 id="story-title"></h2><p id="story-caption"></p></div>
+      <div class="story-controls"><button class="icon-button inverse" aria-label="Previous" data-action="previous">‹</button><button class="icon-button inverse" aria-label="Pause story" data-action="pause-story">Ⅱ</button><button class="icon-button inverse" aria-label="Next" data-action="next">›</button></div>
+    </div>
+  </dialog>
+  <dialog id="collage" aria-labelledby="collage-title">
+    <div class="collage-sheet">
+      <div class="dialog-top"><h2 id="collage-title">Photo collage</h2><button class="icon-button" aria-label="Close collage" data-action="close-collage">×</button></div>
+      <div class="collage-grid" id="collage-grid"></div>
+      <div class="dialog-actions"><button class="button primary" data-action="save-collage">Download collage</button></div>
+      <p class="form-message" role="status"></p>
+    </div>
+  </dialog>
+  <script src="../../lib/admin-client.js"></script>
+</Shell>
